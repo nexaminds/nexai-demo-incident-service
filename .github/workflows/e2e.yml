@@ -1,0 +1,76 @@
+name: End-to-end tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install Playwright browsers
+        run: python -m playwright install --with-deps chromium
+
+      - name: Start application server
+        run: |
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          UVICORN_PID=$!
+          echo "UVICORN_PID=$UVICORN_PID" >> $GITHUB_ENV
+          
+          # Wait for server to be ready
+          max_attempts=30
+          attempt=0
+          while [ $attempt -lt $max_attempts ]; do
+            if curl -s http://127.0.0.1:8000/docs > /dev/null 2>&1; then
+              echo "Server is ready"
+              break
+            fi
+            echo "Waiting for server... (attempt $((attempt+1))/$max_attempts)"
+            sleep 1
+            attempt=$((attempt+1))
+          done
+          
+          if [ $attempt -eq $max_attempts ]; then
+            echo "Server failed to start within timeout"
+            kill $UVICORN_PID || true
+            exit 1
+          fi
+
+      - name: Run end-to-end tests
+        env:
+          APP_BASE_URL: http://127.0.0.1:8000
+        run: python -m pytest tests/test_quote_e2e.py -v
+
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: |
+            test-results/
+            trace/
+          retention-days: 7
+
+      - name: Clean up server
+        if: always()
+        run: |
+          if [ ! -z "$UVICORN_PID" ]; then
+            kill $UVICORN_PID || true
+          fi
