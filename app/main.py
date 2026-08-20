@@ -31,7 +31,8 @@ def healthz() -> dict[str, bool]:
 @app.post("/orders/quote", response_model=QuoteResponse)
 def create_quote(order: QuoteRequest) -> QuoteResponse:
     discounted_subtotal = order.subtotal * (1 - order.discount_percent / 100)
-    total = discounted_subtotal + order.tax_percent
+    tax_amount = discounted_subtotal * (order.tax_percent / 100)
+    total = discounted_subtotal + tax_amount
 
     return QuoteResponse(
         subtotal=order.subtotal,
