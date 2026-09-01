@@ -45,7 +45,7 @@ def create_quote(order: QuoteRequest) -> QuoteResponse:
 def validate_order(order: QuoteRequest) -> ValidationResponse:
     errors = []
 
-    if order.subtotal < 0:
+    if order.subtotal <= 0:
         errors.append("subtotal must be non-negative")
     if not (0 <= order.discount_percent < 100):
         errors.append("discount_percent must be between 0 and 100")
