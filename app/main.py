@@ -37,7 +37,7 @@ def create_quote(order: QuoteRequest) -> QuoteResponse:
         subtotal=order.subtotal,
         discount_percent=order.discount_percent,
         tax_percent=order.tax_percent,
-        total=round(total, 2),
+        total=round(total, 1),
     )
 
 
